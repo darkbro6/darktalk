@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: podcast-recorder
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    # Socket.IO specific settings
+    scaling:
+      minInstances: 1
+      maxInstances: 3
+    # Environment variables for better Socket.IO performance
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3001
+      - key: SOCKET_IO_PING_TIMEOUT
+        value: "30000"
+      - key: SOCKET_IO_PING_INTERVAL
+        value: "15000" 

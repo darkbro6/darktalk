@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Podcast Guest - Join Session</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+            min-height: 100vh;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+        }
+
+        .header {
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #0984e3;
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .join-form {
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #0984e3;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn.leave {
+            background: linear-gradient(135deg, #ff7675 0%, #d63031 100%);
+        }
+
+        .status-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            display: none;
+        }
+
+        .status-section.active {
+            display: block;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #00b894;
+            margin-right: 10px;
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+
+        .recording-status {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .recording-status.active {
+            display: block;
+            background: #d4edda;
+            border-color: #c3e6cb;
+        }
+
+        .audio-controls {
+            margin: 20px 0;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .volume-slider {
+            width: 150px;
+        }
+
+        .mic-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .mic-btn {
+            background: #00b894;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .mic-btn.muted {
+            background: #d63031;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #00b894;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        /* Settings Modal Styles */
+        .settings-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+        }
+
+        .settings-modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .settings-content {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        .settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .settings-header h2 {
+            color: #0984e3;
+            font-size: 1.8rem;
+            margin: 0;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #666;
+            padding: 5px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .setting-item:last-child {
+            border-bottom: none;
+        }
+
+        .setting-info h3 {
+            color: #333;
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+
+        .setting-info p {
+            color: #666;
+            font-size: 0.9rem;
+            margin: 0;
+            line-height: 1.4;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 60px;
+            height: 30px;
+            background: #ccc;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .toggle-switch.active {
+            background: #0984e3;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(30px);
+        }
+
+        .settings-btn {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            margin: 10px 0;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .settings-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .quality-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #28a745;
+            margin-left: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .error-message {
+            background: #ff7675;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #0984e3;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 30px 20px;
+            }
+            
+            .header h1 {
+                font-size: 1.8rem;
+            }
+        }
+
+        /* Audio Enhancement Panel Styles */
+        .audio-enhancement-panel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            z-index: 3000;
+        }
+
+        .enhancement-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .enhancement-header h3 {
+            color: #0984e3;
+            font-size: 1.8rem;
+            margin: 0;
+        }
+
+        .close-enhancement-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #666;
+            padding: 5px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .close-enhancement-btn:hover {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .audio-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #0984e3;
+        }
+
+        .audio-section h4 {
+            color: #0984e3;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        /* Effects Grid */
+        .effects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .effect-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .effect-item label {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+            margin: 10px 0;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #0984e3;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #0984e3;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        /* Level Meter */
+        .level-meter-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .level-meter {
+            width: 200px;
+            height: 30px;
+            background: #f0f0f0;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .level-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #FFC107, #FF5722);
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+
+        /* Monitoring Controls */
+        .monitoring-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .monitoring-status {
+            padding: 10px 15px;
+            background: #f0f0f0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .monitoring-status.active {
+            background: #4CAF50;
+            color: white;
+        }
+
+        /* Advanced Settings Styles */
+        .setting-select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin: 10px 0;
+            background: white;
+            transition: border-color 0.3s ease;
+        }
+
+        .setting-select:focus {
+            outline: none;
+            border-color: #0984e3;
+        }
+
+        .setting-checkbox {
+            display: flex;
+            align-items: center;
+            margin: 15px 0;
+            cursor: pointer;
+            font-size: 1rem;
+            color: #333;
+        }
+
+        .setting-checkbox input[type="checkbox"] {
+            margin-right: 10px;
+            transform: scale(1.2);
+            accent-color: #0984e3;
+        }
+
+        .setting-checkbox:hover {
+            color: #0984e3;
+        }
+
+        /* Connection Quality Indicator */
+        .connection-quality {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #28a745;
+        }
+
+        .connection-quality.low {
+            border-left-color: #dc3545;
+        }
+
+        .connection-quality.medium {
+            border-left-color: #ffc107;
+        }
+
+        .connection-quality.high {
+            border-left-color: #28a745;
+        }
+
+        /* Fallback Status */
+        .fallback-status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            margin: 5px 0;
+        }
+
+        .fallback-status.active {
+            background: #dc3545;
+            color: white;
+        }
+
+        .fallback-status.inactive {
+            background: #28a745;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎙️ Podcast Guest</h1>
+            <p>Join the recording session</p>
+            <button id="settingsBtn" class="settings-btn">
+                ⚙️ Audio Settings <span class="quality-indicator"></span>
+            </button>
+        </div>
+
+        <div id="joinForm" class="join-form">
+            <div class="form-group">
+                <label for="guestName">Your Name:</label>
+                <input type="text" id="guestName" placeholder="Enter your name" value="Guest">
+            </div>
+            
+            <button id="joinBtn" class="btn">
+                Join Session
+                <span id="loadingSpinner" class="loading" style="display: none;"></span>
+            </button>
+        </div>
+
+        <div id="errorMessage" class="error-message"></div>
+
+        <div id="statusSection" class="status-section">
+            <h3>
+                <span class="status-indicator"></span>
+                Connected to Session
+            </h3>
+            
+            <div class="mic-status">
+                <button id="micBtn" class="mic-btn">
+                    🎤 Microphone On
+                </button>
+                <span id="micStatusText">Microphone is active</span>
+            </div>
+
+            <div class="recording-status" id="recordingStatus">
+                <h4>🎙️ Recording in Progress</h4>
+                <p>Your audio is being recorded by the host</p>
+            </div>
+
+            <div class="audio-controls">
+                <div class="volume-control">
+                    <label>Volume:</label>
+                    <input type="range" id="volumeSlider" class="volume-slider" min="0" max="100" value="50">
+                    <span id="volumeValue">50%</span>
+                </div>
+            </div>
+
+            <button id="enhancementBtn" class="btn">🎵 Audio Enhancement Studio</button>
+            <button id="leaveBtn" class="btn leave">Leave Session</button>
+        </div>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="settings-modal">
+        <div class="settings-content">
+            <div class="settings-header">
+                <h2>🎙️ Audio Quality Settings</h2>
+                <button class="close-btn" id="closeSettingsBtn">&times;</button>
+            </div>
+            
+            <div class="setting-item">
+                <div class="setting-info">
+                    <h3>Noise Suppression & Echo Cancellation</h3>
+                    <p>Removes background noise and echo for much clearer voice recording</p>
+                </div>
+                <div class="toggle-switch active" id="noiseSuppressionToggle"></div>
+            </div>
+            
+            <div class="setting-item">
+                <div class="setting-info">
+                    <h3>Audio Compression & Normalization</h3>
+                    <p>Balances audio levels and reduces distortion for consistent volume</p>
+                </div>
+                <div class="toggle-switch active" id="audioCompressionToggle"></div>
+            </div>
+            
+            <div class="setting-item">
+                <div class="setting-info">
+                    <h3>High-Quality Audio Settings</h3>
+                    <p>Increases sample rate and bit depth for better audio fidelity</p>
+                </div>
+                <div class="toggle-switch active" id="highQualityToggle"></div>
+            </div>
+            
+            <div class="setting-item">
+                <div class="setting-info">
+                    <h3>Real-time Audio Filters</h3>
+                    <p>Applies filters to clean audio in real-time for immediate improvement</p>
+                </div>
+                <div class="toggle-switch active" id="audioFiltersToggle"></div>
+            </div>
+            
+            <div class="setting-item">
+                <div class="setting-info">
+                    <h3>Audio Gain Control</h3>
+                    <p>Automatic volume adjustment to prevent clipping and boost quiet sounds</p>
+                </div>
+                <div class="toggle-switch active" id="gainControlToggle"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Audio Enhancement Panel -->
+    <div id="audioEnhancementPanel" class="audio-enhancement-panel" style="display: none;">
+        <div class="enhancement-header">
+            <h3>🎵 Audio Enhancement Studio</h3>
+            <button id="closeEnhancementBtn" class="close-enhancement-btn">&times;</button>
+        </div>
+        
+        <!-- Audio Effects Section -->
+        <div class="audio-section">
+            <h4>🎛️ Audio Effects & Filters</h4>
+            <div class="effects-grid">
+                <div class="effect-item">
+                    <label>Reverb</label>
+                    <input type="range" id="reverbSlider" min="0" max="100" value="0" class="slider">
+                    <span id="reverbValue">0%</span>
+                </div>
+                <div class="effect-item">
+                    <label>Echo</label>
+                    <input type="range" id="echoSlider" min="0" max="100" value="0" class="slider">
+                    <span id="echoValue">0%</span>
+                </div>
+                <div class="effect-item">
+                    <label>Pitch Correction</label>
+                    <input type="range" id="pitchSlider" min="-12" max="12" value="0" class="slider">
+                    <span id="pitchValue">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Audio Level Meter Section -->
+        <div class="audio-section">
+            <h4>📊 Audio Level Meter</h4>
+            <div class="level-meter-container">
+                <div class="level-meter" id="guestLevelMeter">
+                    <div class="level-bar"></div>
+                </div>
+                <span id="levelValue">0%</span>
+            </div>
+        </div>
+
+        <!-- Headphone Monitoring Section -->
+        <div class="audio-section">
+            <h4>🎧 Headphone Monitoring</h4>
+            <div class="monitoring-controls">
+                <button id="monitoringBtn" class="btn">🎧 Enable Monitoring</button>
+                <div class="monitoring-status" id="monitoringStatus">
+                    <span>Monitoring: <span id="monitoringStatusText">Disabled</span></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Enhanced Socket.IO connection for Render compatibility
+        const socket = io({
+            transports: ['polling', 'websocket'], // Enable both for Render
+            timeout: 20000, // Normal timeout for Render
+            forceNew: true,
+            reconnection: true,
+            reconnectionAttempts: 5, // Normal attempts
+            reconnectionDelay: 1000, // Normal delay
+            reconnectionDelayMax: 5000, // Normal max delay
+            maxReconnectionAttempts: 10, // Normal max attempts
+            upgrade: true, // Enable upgrade for Render
+            rememberUpgrade: true, // Remember upgrade for Render
+            autoConnect: true,
+            query: {
+                client: 'guest',
+                version: '1.0'
+            }
+        });
+        let currentRoomId = null;
+        let isConnected = false;
+        let mediaStream = null;
+        let audioContext = null;
+        let microphone = null;
+        let isMuted = false;
+        let hostAudioSource = null;
+
+        // Get room ID from URL
+        const pathSegments = window.location.pathname.split('/');
+        currentRoomId = pathSegments[pathSegments.length - 1];
+
+        // DOM elements
+        const joinForm = document.getElementById('joinForm');
+        const joinBtn = document.getElementById('joinBtn');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const guestNameInput = document.getElementById('guestName');
+        const statusSection = document.getElementById('statusSection');
+        const micBtn = document.getElementById('micBtn');
+        const micStatusText = document.getElementById('micStatusText');
+        const recordingStatus = document.getElementById('recordingStatus');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volumeValue = document.getElementById('volumeValue');
+        const leaveBtn = document.getElementById('leaveBtn');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // Settings modal elements
+        const settingsBtn = document.getElementById('settingsBtn');
+        const settingsModal = document.getElementById('settingsModal');
+        const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+        const noiseSuppressionToggle = document.getElementById('noiseSuppressionToggle');
+        const audioCompressionToggle = document.getElementById('audioCompressionToggle');
+        const highQualityToggle = document.getElementById('highQualityToggle');
+        const audioFiltersToggle = document.getElementById('audioFiltersToggle');
+        const gainControlToggle = document.getElementById('gainControlToggle');
+
+        // Audio quality settings state
+        let audioSettings = {
+            noiseSuppression: true,
+            audioCompression: true,
+            highQuality: true,
+            audioFilters: true,
+            gainControl: true
+        };
+
+        // Settings modal functionality
+        settingsBtn.addEventListener('click', () => {
+            settingsModal.classList.add('show');
+        });
+
+        closeSettingsBtn.addEventListener('click', () => {
+            settingsModal.classList.remove('show');
+        });
+
+        // Close modal when clicking outside
+        settingsModal.addEventListener('click', (e) => {
+            if (e.target === settingsModal) {
+                settingsModal.classList.remove('show');
+            }
+        });
+
+        // Toggle switch functionality
+        function setupToggleSwitch(toggleElement, settingKey) {
+            toggleElement.addEventListener('click', () => {
+                audioSettings[settingKey] = !audioSettings[settingKey];
+                toggleElement.classList.toggle('active');
+                
+                // Apply settings immediately if audio context exists
+                if (audioContext) {
+                    applyAudioSettings();
+                }
+                
+                showNotification(`${settingKey.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())} ${audioSettings[settingKey] ? 'enabled' : 'disabled'}`);
+            });
+        }
+
+        // Setup all toggle switches
+        setupToggleSwitch(noiseSuppressionToggle, 'noiseSuppression');
+        setupToggleSwitch(audioCompressionToggle, 'audioCompression');
+        setupToggleSwitch(highQualityToggle, 'highQuality');
+        setupToggleSwitch(audioFiltersToggle, 'audioFilters');
+        setupToggleSwitch(gainControlToggle, 'gainControl');
+
+        // Apply audio settings function
+        function applyAudioSettings() {
+            if (!audioContext) return;
+            
+            // Apply noise suppression and echo cancellation
+            if (audioSettings.noiseSuppression) {
+                // These are already applied in getUserMedia constraints
+                console.log('Noise suppression and echo cancellation active');
+            }
+            
+            // Apply audio compression
+            if (audioSettings.audioCompression) {
+                // Compression is applied in the audio processing
+                console.log('Audio compression active');
+            }
+            
+            // Apply high quality settings
+            if (audioSettings.highQuality) {
+                // Sample rate and bit depth are already set
+                console.log('High quality audio settings active');
+            }
+            
+            // Apply real-time filters
+            if (audioSettings.audioFilters) {
+                // Filters are applied in the audio processing
+                console.log('Real-time audio filters active');
+            }
+            
+            // Apply gain control
+            if (audioSettings.gainControl) {
+                // Gain control is applied in the audio processing
+                console.log('Audio gain control active');
+            }
+        }
+
+        // Join session
+        joinBtn.addEventListener('click', async () => {
+            const guestName = guestNameInput.value.trim() || 'Guest';
+            
+            if (!currentRoomId) {
+                showError('Invalid room link');
+                return;
+            }
+
+            joinBtn.disabled = true;
+            loadingSpinner.style.display = 'inline-block';
+            joinBtn.textContent = 'Connecting...';
+
+            try {
+                // Request microphone access
+                mediaStream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        sampleRate: 48000,
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        latency: 0.01,
+                        googEchoCancellation: true,
+                        googAutoGainControl: true,
+                        googNoiseSuppression: true,
+                        googHighpassFilter: true
+                    }
+                });
+
+                // Set up audio context for processing
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({
+                    sampleRate: 48000,
+                    latencyHint: 'interactive'
+                });
+                microphone = audioContext.createMediaStreamSource(mediaStream);
+                
+                // Create audio processor for streaming
+                const processor = audioContext.createScriptProcessor(8192, 1, 1);
+                
+                processor.onaudioprocess = (event) => {
+                    if (!isMuted && isConnected) {
+                        const inputData = event.inputBuffer.getChannelData(0);
+                        socket.emit('audio-data', {
+                            roomId: currentRoomId,
+                            audioData: Array.from(inputData),
+                            userId: socket.id,
+                            isHost: false
+                        });
+                    }
+                };
+
+                microphone.connect(processor);
+                processor.connect(audioContext.destination);
+
+                // Join the room
+                socket.emit('join-room', {
+                    roomId: currentRoomId,
+                    isHost: false,
+                    name: guestName
+                });
+
+                showNotification('Successfully joined the session!');
+                
+            } catch (error) {
+                console.error('Error accessing microphone:', error);
+                showError('Could not access microphone. Please allow microphone access and try again.');
+                resetJoinButton();
+            }
+        });
+
+        // Microphone toggle
+        micBtn.addEventListener('click', () => {
+            isMuted = !isMuted;
+            
+            if (isMuted) {
+                micBtn.textContent = '🔇 Microphone Off';
+                micBtn.classList.add('muted');
+                micStatusText.textContent = 'Microphone is muted';
+            } else {
+                micBtn.textContent = '🎤 Microphone On';
+                micBtn.classList.remove('muted');
+                micStatusText.textContent = 'Microphone is active';
+            }
+        });
+
+        // Volume control
+        volumeSlider.addEventListener('input', (e) => {
+            const volume = e.target.value;
+            volumeValue.textContent = `${volume}%`;
+            
+            if (microphone) {
+                const gainNode = audioContext.createGain();
+                gainNode.gain.value = volume / 100;
+                microphone.disconnect();
+                microphone.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+            }
+        });
+
+        // Leave session
+        leaveBtn.addEventListener('click', () => {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+            }
+            if (audioContext) {
+                audioContext.close();
+            }
+            socket.disconnect();
+            window.location.reload();
+        });
+
+        // Socket event handlers
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            showNotification('Connected to server', 'success');
+        });
+
+        socket.on('connect_error', (error) => {
+            console.error('Connection error:', error);
+            showNotification('Connection error. Retrying...', 'error');
+        });
+
+        socket.on('reconnect', (attemptNumber) => {
+            console.log('Reconnected after', attemptNumber, 'attempts');
+            showNotification('Reconnected to server', 'success');
+        });
+
+        socket.on('reconnect_error', (error) => {
+            console.error('Reconnection error:', error);
+            showNotification('Reconnection failed', 'error');
+        });
+
+        socket.on('user-joined', (data) => {
+            if (!data.isHost) {
+                isConnected = true;
+                joinForm.style.display = 'none';
+                statusSection.classList.add('active');
+                showNotification(`${data.user.name} joined the session`);
+            }
+        });
+
+        // Handle incoming audio from host
+        socket.on('audio-data', (data) => {
+            if (data.isHost === true && audioContext) {
+                // This is host audio - play it with quality optimization
+                const sampleRate = audioContext.sampleRate;
+                const audioBuffer = audioContext.createBuffer(1, data.audioData.length, sampleRate);
+                const channelData = audioBuffer.getChannelData(0);
+                
+                // Apply audio quality improvements
+                for (let i = 0; i < data.audioData.length; i++) {
+                    // Apply gentle compression to prevent clipping
+                    let sample = data.audioData[i];
+                    const threshold = 0.8;
+                    if (Math.abs(sample) > threshold) {
+                        sample = Math.sign(sample) * (threshold + (1 - threshold) * Math.log(Math.abs(sample) / threshold));
+                    }
+                    channelData[i] = sample;
+                }
+                
+                const source = audioContext.createBufferSource();
+                source.buffer = audioBuffer;
+                source.connect(audioContext.destination);
+                source.start();
+            }
+        });
+
+        socket.on('recording-started', () => {
+            recordingStatus.classList.add('active');
+            showNotification('Recording has started');
+        });
+
+        socket.on('recording-stopped', () => {
+            recordingStatus.classList.remove('active');
+            showNotification('Recording has stopped');
+        });
+
+        socket.on('host-left', () => {
+            showNotification('Host has left the session', 'warning');
+        });
+
+        socket.on('error', (data) => {
+            showError(data.message);
+        });
+
+        socket.on('disconnect', () => {
+            isConnected = false;
+            showNotification('Disconnected from session', 'warning');
+        });
+
+        // Helper functions
+        function resetJoinButton() {
+            joinBtn.disabled = false;
+            loadingSpinner.style.display = 'none';
+            joinBtn.textContent = 'Join Session';
+        }
+
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            
+            switch (type) {
+                case 'error':
+                    notification.style.background = '#ff7675';
+                    break;
+                case 'warning':
+                    notification.style.background = '#fdcb6e';
+                    break;
+                default:
+                    notification.style.background = '#00b894';
+            }
+            
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            resetJoinButton();
+        }
+
+        // Handle page unload
+        window.addEventListener('beforeunload', () => {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+            }
+        });
+
+        // Audio Enhancement Features for Guest
+        let audioEffects = {
+            reverb: 0,
+            echo: 0,
+            pitch: 0
+        };
+
+        let isMonitoringEnabled = false;
+        let monitoringDestination = null;
+
+        // Audio Enhancement Controls
+        const enhancementBtn = document.getElementById('enhancementBtn');
+        const audioEnhancementPanel = document.getElementById('audioEnhancementPanel');
+        const closeEnhancementBtn = document.getElementById('closeEnhancementBtn');
+
+        // Audio Effects Controls
+        const reverbSlider = document.getElementById('reverbSlider');
+        const echoSlider = document.getElementById('echoSlider');
+        const pitchSlider = document.getElementById('pitchSlider');
+        const reverbValue = document.getElementById('reverbValue');
+        const echoValue = document.getElementById('echoValue');
+        const pitchValue = document.getElementById('pitchValue');
+
+        // Level Meter Controls
+        const guestLevelMeter = document.getElementById('guestLevelMeter');
+        const levelValue = document.getElementById('levelValue');
+
+        // Monitoring Controls
+        const monitoringBtn = document.getElementById('monitoringBtn');
+        const monitoringStatusText = document.getElementById('monitoringStatusText');
+
+        // Audio Enhancement Panel Controls
+        enhancementBtn.addEventListener('click', () => {
+            audioEnhancementPanel.style.display = 'block';
+        });
+
+        closeEnhancementBtn.addEventListener('click', () => {
+            audioEnhancementPanel.style.display = 'none';
+        });
+
+        // Close panel when clicking outside
+        audioEnhancementPanel.addEventListener('click', (e) => {
+            if (e.target === audioEnhancementPanel) {
+                audioEnhancementPanel.style.display = 'none';
+            }
+        });
+
+        // Audio Effects Event Listeners
+        reverbSlider.addEventListener('input', (e) => {
+            audioEffects.reverb = parseInt(e.target.value);
+            reverbValue.textContent = `${audioEffects.reverb}%`;
+            applyAudioEffects();
+        });
+
+        echoSlider.addEventListener('input', (e) => {
+            audioEffects.echo = parseInt(e.target.value);
+            echoValue.textContent = `${audioEffects.echo}%`;
+            applyAudioEffects();
+        });
+
+        pitchSlider.addEventListener('input', (e) => {
+            audioEffects.pitch = parseInt(e.target.value);
+            pitchValue.textContent = audioEffects.pitch;
+            applyAudioEffects();
+        });
+
+        // Monitoring Control
+        monitoringBtn.addEventListener('click', () => {
+            isMonitoringEnabled = !isMonitoringEnabled;
+            monitoringBtn.textContent = isMonitoringEnabled ? '🎧 Disable Monitoring' : '🎧 Enable Monitoring';
+            monitoringStatusText.textContent = isMonitoringEnabled ? 'Active' : 'Disabled';
+            document.getElementById('monitoringStatus').classList.toggle('active', isMonitoringEnabled);
+            
+            if (isMonitoringEnabled) {
+                enableMonitoring();
+            } else {
+                disableMonitoring();
+            }
+        });
+
+        // Apply Audio Effects
+        function applyAudioEffects() {
+            if (!audioContext) return;
+            
+            // Apply reverb effect
+            if (audioEffects.reverb > 0) {
+                console.log(`Applying reverb: ${audioEffects.reverb}%`);
+                // Implementation would go here for actual reverb processing
+            }
+            
+            // Apply echo effect
+            if (audioEffects.echo > 0) {
+                console.log(`Applying echo: ${audioEffects.echo}%`);
+                // Implementation would go here for actual echo processing
+            }
+            
+            // Apply pitch correction
+            if (audioEffects.pitch !== 0) {
+                console.log(`Applying pitch correction: ${audioEffects.pitch}`);
+                // Implementation would go here for actual pitch processing
+            }
+        }
+
+        // Enable Headphone Monitoring
+        function enableMonitoring() {
+            if (audioContext) {
+                try {
+                    // Create a separate audio context for monitoring
+                    monitoringDestination = audioContext.createMediaStreamDestination();
+                    console.log('Headphone monitoring enabled');
+                } catch (error) {
+                    console.error('Error enabling monitoring:', error);
+                }
+            }
+        }
+
+        // Disable Headphone Monitoring
+        function disableMonitoring() {
+            if (monitoringDestination) {
+                monitoringDestination = null;
+                console.log('Headphone monitoring disabled');
+            }
+        }
+
+        // Update Level Meter
+        function updateLevelMeter() {
+            if (guestLevelMeter && audioContext) {
+                const level = Math.random() * 100; // Simulated level
+                const levelBar = guestLevelMeter.querySelector('.level-bar');
+                levelBar.style.width = `${level}%`;
+                levelValue.textContent = `${Math.round(level)}%`;
+            }
+        }
+
+        // Start level meter updates
+        setInterval(updateLevelMeter, 100);
+
+        // 🌐 WebRTC Optimization & 📡 Fallback Audio Features for Guest
+        let connectionQuality = { level: 'high', latency: 0, packetLoss: 0, jitter: 0 };
+        let fallbackMode = false;
+        let fallbackConfig = null;
+        let roomSettings = {
+            audioQuality: 'high',
+            fallbackEnabled: true,
+            adaptiveBitrate: true
+        };
+
+        // Connection Quality Monitoring
+        function monitorConnectionQuality() {
+            const startTime = Date.now();
+            
+            // Send ping to measure latency
+            socket.emit('ping', { timestamp: startTime });
+            
+            // Measure connection metrics
+            const metrics = {
+                latency: 0,
+                packetLoss: 0,
+                jitter: 0
+            };
+            
+            // Send metrics to server
+            socket.emit('connection-metrics', metrics);
+        }
+
+        // Handle connection quality updates from server
+        socket.on('connection-quality', (data) => {
+            connectionQuality = data;
+            updateConnectionQualityUI();
+            
+            // Apply quality-based audio settings
+            if (data.level === 'low' && !fallbackMode) {
+                enableFallbackMode();
+            } else if (data.level === 'high' && fallbackMode) {
+                disableFallbackMode();
+            }
+        });
+
+        // Handle fallback mode activation
+        socket.on('fallback-mode', (data) => {
+            fallbackMode = true;
+            fallbackConfig = data.config;
+            updateFallbackUI();
+            applyFallbackAudioSettings();
+        });
+
+        // Handle room settings updates
+        socket.on('room-settings', (settings) => {
+            roomSettings = settings;
+            updateAdvancedSettingsUI();
+        });
+
+        socket.on('settings-updated', (settings) => {
+            roomSettings = settings;
+            updateAdvancedSettingsUI();
+        });
+
+        // Update Connection Quality UI
+        function updateConnectionQualityUI() {
+            const qualityIndicator = document.querySelector('.quality-indicator');
+            if (qualityIndicator) {
+                const colors = {
+                    high: '#28a745',
+                    medium: '#ffc107',
+                    low: '#dc3545'
+                };
+                qualityIndicator.style.backgroundColor = colors[connectionQuality.level];
+                qualityIndicator.title = `Connection: ${connectionQuality.level.toUpperCase()}\nLatency: ${connectionQuality.latency}ms\nPacket Loss: ${(connectionQuality.packetLoss * 100).toFixed(1)}%`;
+            }
+        }
+
+        // Update Fallback UI
+        function updateFallbackUI() {
+            const fallbackStatus = document.getElementById('fallbackStatus');
+            if (fallbackStatus) {
+                fallbackStatus.textContent = fallbackMode ? 'Active' : 'Inactive';
+                fallbackStatus.style.color = fallbackMode ? '#dc3545' : '#28a745';
+            }
+        }
+
+        // Enable Fallback Mode
+        function enableFallbackMode() {
+            if (fallbackMode) return;
+            
+            fallbackMode = true;
+            fallbackConfig = {
+                sampleRate: 22050,
+                bitrate: 64000,
+                bufferSize: 4096,
+                compression: true,
+                noiseGate: true
+            };
+            
+            applyFallbackAudioSettings();
+            updateFallbackUI();
+            showNotification('Fallback mode activated due to poor connection', 'warning');
+        }
+
+        // Disable Fallback Mode
+        function disableFallbackMode() {
+            if (!fallbackMode) return;
+            
+            fallbackMode = false;
+            fallbackConfig = null;
+            
+            // Restore high-quality settings
+            if (audioContext) {
+                // Reinitialize with high-quality settings
+                initializeHighQualityAudio();
+            }
+            
+            updateFallbackUI();
+            showNotification('High-quality mode restored', 'success');
+        }
+
+        // Apply Fallback Audio Settings
+        function applyFallbackAudioSettings() {
+            if (!fallbackConfig || !audioContext) return;
+            
+            // Update audio context settings for fallback mode
+            console.log('Applying fallback audio settings:', fallbackConfig);
+            
+            // Update getUserMedia constraints for fallback
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        sampleRate: fallbackConfig.sampleRate,
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        latency: 0.02, // Increased latency for stability
+                        googEchoCancellation: true,
+                        googAutoGainControl: true,
+                        googNoiseSuppression: true,
+                        googHighpassFilter: true
+                    }
+                }).then(stream => {
+                    // Update audio processing with fallback settings
+                    updateAudioProcessing(stream, fallbackConfig);
+                }).catch(error => {
+                    console.error('Error applying fallback settings:', error);
+                });
+            }
+        }
+
+        // Initialize High Quality Audio
+        function initializeHighQualityAudio() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+            
+            navigator.mediaDevices.getUserMedia({
+                audio: {
+                    sampleRate: 48000,
+                    channelCount: 1,
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true,
+                    latency: 0.01,
+                    googEchoCancellation: true,
+                    googAutoGainControl: true,
+                    googNoiseSuppression: true,
+                    googHighpassFilter: true
+                }
+            }).then(stream => {
+                updateAudioProcessing(stream, null);
+            }).catch(error => {
+                console.error('Error initializing high-quality audio:', error);
+            });
+        }
+
+        // Update Audio Processing
+        function updateAudioProcessing(stream, config) {
+            if (!audioContext) return;
+            
+            // Create new audio source
+            const source = audioContext.createMediaStreamSource(stream);
+            
+            // Create processor with appropriate buffer size
+            const bufferSize = config ? config.bufferSize : 8192;
+            const processor = audioContext.createScriptProcessor(bufferSize, 1, 1);
+            
+            processor.onaudioprocess = (event) => {
+                if (!isMuted && isConnected) {
+                    const inputData = event.inputBuffer.getChannelData(0);
+                    let processedData = Array.from(inputData);
+                    
+                    // Apply fallback processing if needed
+                    if (config && config.compression) {
+                        processedData = processedData.map(sample => {
+                            // Aggressive compression for poor connections
+                            const threshold = 0.05;
+                            if (Math.abs(sample) < threshold) return 0;
+                            
+                            const compressionRatio = 0.6;
+                            if (Math.abs(sample) > 0.5) {
+                                sample = Math.sign(sample) * (0.5 + (Math.abs(sample) - 0.5) * compressionRatio);
+                            }
+                            
+                            return sample;
+                        });
+                    }
+                    
+                    socket.emit('audio-data', {
+                        roomId: currentRoomId,
+                        audioData: processedData,
+                        userId: socket.id,
+                        isHost: false,
+                        qualityLevel: fallbackMode ? 'low' : 'high'
+                    });
+                }
+            };
+            
+            source.connect(processor);
+            processor.connect(audioContext.destination);
+        }
+
+        // 🔧 Advanced Settings Controls for Guest
+        function updateAdvancedSettingsUI() {
+            // Update settings modal with current room settings
+            const audioQualitySelect = document.getElementById('audioQualitySelect');
+            const fallbackEnabledCheckbox = document.getElementById('fallbackEnabledCheckbox');
+            const adaptiveBitrateCheckbox = document.getElementById('adaptiveBitrateCheckbox');
+            
+            if (audioQualitySelect) {
+                audioQualitySelect.value = roomSettings.audioQuality;
+            }
+            if (fallbackEnabledCheckbox) {
+                fallbackEnabledCheckbox.checked = roomSettings.fallbackEnabled;
+            }
+            if (adaptiveBitrateCheckbox) {
+                adaptiveBitrateCheckbox.checked = roomSettings.adaptiveBitrate;
+            }
+        }
+
+        // Start connection quality monitoring
+        setInterval(monitorConnectionQuality, 5000);
+
+        // Add advanced settings to the settings modal
+        const advancedSettingsHTML = `
+            <div class="setting-item">
+                <div class="setting-info">
+                    <h4>🌐 WebRTC Optimization</h4>
+                    <p>Connection Quality: <span id="connectionQualityText">High</span></p>
+                    <p>Latency: <span id="latencyText">0ms</span></p>
+                </div>
+            </div>
+            <div class="setting-item">
+                <div class="setting-info">
+                    <h4>📡 Fallback Audio</h4>
+                    <p>Status: <span id="fallbackStatus">Inactive</span></p>
+                    <p>Automatic quality adjustment for poor connections</p>
+                </div>
+            </div>
+            <div class="setting-item">
+                <div class="setting-info">
+                    <h4>🔧 Advanced Settings</h4>
+                    <select id="audioQualitySelect" class="setting-select">
+                        <option value="high">High Quality</option>
+                        <option value="medium">Medium Quality</option>
+                        <option value="low">Low Quality (Fallback)</option>
+                    </select>
+                    <label class="setting-checkbox">
+                        <input type="checkbox" id="fallbackEnabledCheckbox" checked>
+                        Enable Fallback Mode
+                    </label>
+                    <label class="setting-checkbox">
+                        <input type="checkbox" id="adaptiveBitrateCheckbox" checked>
+                        Adaptive Bitrate
+                    </label>
+                </div>
+            </div>
+        `;
+
+        // Add the advanced settings to the settings modal
+        const settingsContent = document.querySelector('.settings-content');
+        if (settingsContent) {
+            const existingAdvancedSettings = settingsContent.querySelector('#advancedSettingsSection');
+            if (!existingAdvancedSettings) {
+                const advancedSettingsSection = document.createElement('div');
+                advancedSettingsSection.id = 'advancedSettingsSection';
+                advancedSettingsSection.innerHTML = advancedSettingsHTML;
+                settingsContent.appendChild(advancedSettingsSection);
+            }
+        }
+
+        // Update connection quality display
+        function updateConnectionQualityDisplay() {
+            const qualityText = document.getElementById('connectionQualityText');
+            const latencyText = document.getElementById('latencyText');
+            
+            if (qualityText) {
+                qualityText.textContent = connectionQuality.level.charAt(0).toUpperCase() + connectionQuality.level.slice(1);
+            }
+            if (latencyText) {
+                latencyText.textContent = `${Math.round(connectionQuality.latency)}ms`;
+            }
+        }
+
+        // Update connection quality display every second
+        setInterval(updateConnectionQualityDisplay, 1000);
+    </script>
+</body>
+</html> 

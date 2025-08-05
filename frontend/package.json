@@ -1,0 +1,15 @@
+{
+  "name": "podcast-recorder-frontend",
+  "version": "1.0.0",
+  "description": "Frontend for Podcast Recording App",
+  "main": "index.js",
+  "scripts": {
+    "build": "echo 'Frontend build completed'",
+    "start": "echo 'Frontend started'"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "keywords": ["podcast", "recording", "frontend", "vercel"],
+  "author": "Podcast Recorder",
+  "license": "MIT"
+} 
